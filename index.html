@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Task Tracker</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
+  body { background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height:100vh; padding:16px; }
+  h1 { color:#fff; font-size:22px; text-align:center; margin-bottom:4px; }
+  .subtitle { color:rgba(255,255,255,.85); text-align:center; font-size:12px; margin-bottom:12px; }
+  .alert-bar { max-width:920px; margin:0 auto 10px; background:#fff3cd; border-left:5px solid #e63946; border-radius:10px; padding:10px 14px; font-size:13px; color:#7a4b00; display:none; }
+  .alert-bar b { color:#c1121f; }
+  .add-panel { max-width:920px; margin:0 auto 14px; background:rgba(255,255,255,.95); border-radius:12px; padding:12px; display:flex; flex-wrap:wrap; gap:8px; }
+  .add-panel input, .add-panel select { padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:13px; outline:none; }
+  #taskInput { flex:2; min-width:180px; } #dueInput { flex:1; min-width:130px; }
+  #prioInput, #assignInput { flex:1; min-width:110px; }
+  .add-panel button { padding:9px 18px; border:none; border-radius:8px; background:#ffd166; font-weight:bold; font-size:13px; cursor:pointer; }
+  .add-panel button:hover { background:#ffc233; }
+  .dash { max-width:920px; margin:0 auto 14px; background:rgba(255,255,255,.95); border-radius:12px; padding:12px 16px; display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .donut-wrap { position:relative; width:90px; height:90px; }
+  .donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:#666; }
+  .donut-center b { font-size:18px; color:#06a77d; }
+  .bars { flex:1; min-width:220px; }
+  .bar-row { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:12px; }
+  .bar-label { width:70px; } .bar-track { flex:1; background:#eee; border-radius:20px; height:14px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:20px; transition:width .4s; color:#fff; font-size:10px; text-align:right; padding-right:6px; }
+  .stat { text-align:center; background:#f5f3ff; border-radius:10px; padding:6px 12px; }
+  .stat b { display:block; font-size:17px; color:#764ba2; } .stat span { font-size:11px; color:#777; }
+  .board { display:flex; gap:12px; align-items:flex-start; max-width:920px; margin:0 auto; }
+  .column { flex:1; background:rgba(255,255,255,.92); border-radius:14px; padding:10px; min-height:300px; }
+  .column.drag-over { box-shadow:0 0 0 3px #ffd166; }
+  .col-header { display:flex; justify-content:space-between; margin-bottom:8px; padding:6px 10px; border-radius:8px; font-weight:bold; font-size:13px; color:#fff; }
+  .col-todo .col-header { background:#ef476f; } .col-doing .col-header { background:#f78c1f; } .col-done .col-header { background:#06a77d; }
+  .count { background:rgba(255,255,255,.3); border-radius:20px; padding:1px 9px; font-size:11px; }
+  .card { background:#fff; border-radius:10px; padding:9px 10px; margin-bottom:8px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:grab; border-left:4px solid #ccc; font-size:13px; }
+  .col-todo .card { border-left-color:#ef476f; } .col-doing .card { border-left-color:#f78c1f; } .col-done .card { border-left-color:#06a77d; }
+  .col-done .card .txt { text-decoration:line-through; color:#888; }
+  .card.dragging { opacity:.5; } .card.overdue { background:#fff0f0; box-shadow:0 0 0 2px #e63946 inset; }
+  .card-top { display:flex; justify-content:space-between; gap:6px; }
+  .txt { font-weight:600; flex:1; }
+  .meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .tag { border-radius:20px; padding:2px 8px; font-size:10.5px; font-weight:bold; }
+  .p-high { background:#ffe0e3; color:#c1121f; } .p-med { background:#fff2d9; color:#b26a00; } .p-low { background:#e0f5ec; color:#067a5b; }
+  .due { background:#eef1ff; color:#4650a0; } .due.late { background:#e63946; color:#fff; } .due.today { background:#ffb703; color:#5c3d00; }
+  .assignee { background:#f0e6ff; color:#6b3fa0; }
+  .mv, .del { border:none; background:#f0f0f0; border-radius:6px; cursor:pointer; font-size:11px; padding:2px 7px; }
+  .del { background:none; color:#bbb; font-size:14px; } .del:hover { color:#ef476f; }
+  .empty { text-align:center; color:#aaa; font-size:12px; padding:14px 0; }
+</style>
+</head>
+<body>
+  <h1>📋 My Task Tracker</h1>
+  <div class="subtitle">💾 Cloud Database • 📅 เดดไลน์ • 🏷️ ความสำคัญ • 📊 Progress</div>
+  <div class="alert-bar" id="alertBar"></div>
+  <div class="add-panel">
+    <input id="taskInput" placeholder="ชื่องานใหม่..." onkeydown="if(event.key==='Enter')addTask()">
+    <input id="dueInput" type="date">
+    <select id="prioInput">
+      <option value="high">🔴 ด่วนมาก</option>
+      <option value="med" selected>🟡 ปานกลาง</option>
+      <option value="low">🟢 ไม่เร่ง</option>
+    </select>
+    <input id="assignInput" placeholder="👤 ผู้รับผิดชอบ (เว้นว่างได้)">
+    <button onclick="addTask()">➕ เพิ่มงาน</button>
+  </div>
+  <div class="dash">
+    <div class="donut-wrap">
+      <canvas id="donut" width="90" height="90"></canvas>
+      <div class="donut-center"><b id="pct">0%</b>เสร็จแล้ว</div>
+    </div>
+    <div class="bars">
+      <div class="bar-row"><span class="bar-label">🕐 รอทำ</span><div class="bar-track"><div class="bar-fill" id="bar-todo" style="background:#ef476f"></div></div></div>
+      <div class="bar-row"><span class="bar-label">🔥 กำลังทำ</span><div class="bar-track"><div class="bar-fill" id="bar-doing" style="background:#f78c1f"></div></div></div>
+      <div class="bar-row"><span class="bar-label">✅ เสร็จ</span><div class="bar-track"><div class="bar-fill" id="bar-done" style="background:#06a77d"></div></div></div>
+    </div>
+    <div class="stat"><b id="st-total">0</b><span>งานทั้งหมด</span></div>
+    <div class="stat"><b id="st-late" style="color:#e63946">0</b><span>เลยกำหนด</span></div>
+  </div>
+  <div class="board">
+    <div class="column col-todo" data-status="todo"><div class="col-header">🕐 รอทำ <span class="count" id="c-todo">0</span></div><div id="list-todo"></div></div>
+    <div class="column col-doing" data-status="doing"><div class="col-header">🔥 กำลังทำ <span class="count" id="c-doing">0</span></div><div id="list-doing"></div></div>
+    <div class="column col-done" data-status="done"><div class="col-header">✅ เสร็จแล้ว <span class="count" id="c-done">0</span></div><div id="list-done"></div></div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============================================================
+   👉 แก้ตรงนี้ 2 บรรทัด! (Supabase → Settings → API)
+   ============================================================ */
+const SUPABASE_URL = 'https://skhrpespxvckojicjals.supabase.co';        // 👉 แก้ตรงนี้
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNraHJwZXNweHZja29qaWNqYWxzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ1OTM4NjQsImV4cCI6MjEwMDE2OTg2NH0.yvULu4uHfstduPN9t2t7vNakPH-QHSzbl5A-60Wzuhw';  // 👉 แก้ตรงนี้
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const STATUSES = ['todo','doing','done'];
+const PRIO = { high:{cls:'p-high',label:'🔴 ด่วนมาก',order:0}, med:{cls:'p-med',label:'🟡 ปานกลาง',order:1}, low:{cls:'p-low',label:'🟢 ไม่เร่ง',order:2} };
+let tasks = [];
+
+async function load(){
+  const { data, error } = await db.from('tasks').select('*').order('id');
+  if(error){ alert('โหลดข้อมูลไม่สำเร็จ: ' + error.message); return; }
+  tasks = data || [];
+  render();
+}
+
+async function addTask(){
+  const text = document.getElementById('taskInput').value.trim();
+  if(!text) return;
+  const { error } = await db.from('tasks').insert({
+    text,
+    due: document.getElementById('dueInput').value || null,
+    prio: document.getElementById('prioInput').value,
+    assignee: document.getElementById('assignInput').value.trim() || null
+  });
+  if(error) return alert('เพิ่มงานไม่สำเร็จ: ' + error.message);
+  document.getElementById('taskInput').value = '';
+  document.getElementById('assignInput').value = '';
+  load();
+}
+
+async function delTask(id){
+  if(!confirm('ลบงานนี้?')) return;
+  await db.from('tasks').delete().eq('id', id);
+  load();
+}
+
+async function setStatus(id, status){
+  await db.from('tasks').update({ status }).eq('id', id);
+  load();
+}
+
+function moveTask(id, dir){
+  const t = tasks.find(t => t.id === id);
+  const i = STATUSES.indexOf(t.status) + dir;
+  if(i >= 0 && i < STATUSES.length) setStatus(id, STATUSES[i]);
+}
+
+function today(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(s){ return new Date(s+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short'}); }
+function dueInfo(t){
+  if(!t.due) return null;
+  if(t.status !== 'done' && t.due < today()) return { cls:'late', label:'⚠️ เลยกำหนด ' + fmtDate(t.due) };
+  if(t.status !== 'done' && t.due === today()) return { cls:'today', label:'⏰ วันนี้!' };
+  return { cls:'', label:'📅 ' + fmtDate(t.due) };
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function render(){
+  const late = tasks.filter(t => t.status !== 'done' && t.due && t.due < today());
+  const dueToday = tasks.filter(t => t.status !== 'done' && t.due === today());
+  const bar = document.getElementById('alertBar');
+  if(late.length || dueToday.length){
+    let m = '🔔 <b>แจ้งเตือน:</b> ';
+    if(late.length) m += 'เลยกำหนด <b>' + late.length + '</b> งาน (' + late.map(t=>esc(t.text)).join(', ') + ') ';
+    if(dueToday.length) m += '• ครบกำหนดวันนี้ <b>' + dueToday.length + '</b> งาน';
+    bar.innerHTML = m; bar.style.display = 'block';
+  } else bar.style.display = 'none';
+
+  STATUSES.forEach(s => {
+    const list = document.getElementById('list-' + s);
+    const items = tasks.filter(t => t.status === s).sort((a,b) => PRIO[a.prio].order - PRIO[b.prio].order);
+    document.getElementById('c-' + s).textContent = items.length;
+    list.innerHTML = items.length ? '' : '<div class="empty">— ไม่มีงาน —</div>';
+    items.forEach(t => {
+      const di = dueInfo(t);
+      const card = document.createElement('div');
+      card.className = 'card' + (di && di.cls === 'late' ? ' overdue' : '');
+      card.draggable = true;
+      const left = s !== 'todo' ? '<button class="mv" onclick="moveTask('+t.id+',-1)">◀</button>' : '';
+      const right = s !== 'done' ? '<button class="mv" onclick="moveTask('+t.id+',1)">▶</button>' : '';
+      let meta = '<span class="tag ' + PRIO[t.prio].cls + '">' + PRIO[t.prio].label + '</span>';
+      if(di) meta += '<span class="tag due ' + di.cls + '">' + di.label + '</span>';
+      if(t.assignee) meta += '<span class="tag assignee">👤 ' + esc(t.assignee) + '</span>';
+      card.innerHTML = '<div class="card-top"><span class="txt">' + esc(t.text) + '</span><span>' + left + right + '<button class="del" onclick="delTask(' + t.id + ')">🗑</button></span></div><div class="meta">' + meta + '</div>';
+      card.addEventListener('dragstart', e => { card.classList.add('dragging'); e.dataTransfer.setData('text/plain', t.id); });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+      list.appendChild(card);
+    });
+  });
+
+  const total = tasks.length, counts = { todo:0, doing:0, done:0 };
+  tasks.forEach(t => counts[t.status]++);
+  document.getElementById('pct').textContent = (total ? Math.round(counts.done/total*100) : 0) + '%';
+  document.getElementById('st-total').textContent = total;
+  document.getElementById('st-late').textContent = late.length;
+  STATUSES.forEach(s => {
+    const el = document.getElementById('bar-' + s);
+    el.style.width = (total ? counts[s]/total*100 : 0) + '%';
+    el.textContent = counts[s] || '';
+  });
+
+  const ctx = document.getElementById('donut').getContext('2d');
+  ctx.clearRect(0,0,90,90); ctx.lineWidth = 11;
+  let start = -Math.PI/2;
+  if(!total){ ctx.strokeStyle='#eee'; ctx.beginPath(); ctx.arc(45,45,38,0,Math.PI*2); ctx.stroke(); }
+  else [['#ef476f',counts.todo],['#f78c1f',counts.doing],['#06a77d',counts.done]].forEach(([c,n]) => {
+    if(!n) return;
+    const ang = n/total*Math.PI*2;
+    ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(45,45,38,start,start+ang); ctx.stroke();
+    start += ang;
+  });
+}
+
+document.querySelectorAll('.column').forEach(col => {
+  col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+  col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+  col.addEventListener('drop', e => {
+    e.preventDefault(); col.classList.remove('drag-over');
+    setStatus(parseInt(e.dataTransfer.getData('text/plain')), col.dataset.status);
+  });
+});
+
+load();
+</script>
+</body>
+</html>
